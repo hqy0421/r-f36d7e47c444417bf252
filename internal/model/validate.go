@@ -48,6 +48,40 @@ func (p Program) Validate() error {
 			chairIDs[chair.ID] = true
 		}
 	}
+
+	if len(p.Themes) > 8 {
+		return fmt.Errorf("program allows at most 8 themes")
+	}
+	themeIDs := make(map[string]bool)
+	claimed := make(map[Seat]string)
+	for _, theme := range p.Themes {
+		if !identifier.MatchString(theme.ID) || themeIDs[theme.ID] || strings.TrimSpace(theme.Title) == "" {
+			return fmt.Errorf("invalid or repeated theme %q", theme.ID)
+		}
+		themeIDs[theme.ID] = true
+		if len(theme.Seats) < 2 || len(theme.Seats) > 3 {
+			return fmt.Errorf("theme %q needs two or three return seats", theme.ID)
+		}
+		seen := make(map[Seat]bool)
+		songs := make(map[string]bool)
+		for _, seat := range theme.Seats {
+			if !p.HasSeat(seat) {
+				return fmt.Errorf("theme %q marks unknown chair %q in song %q", theme.ID, seat.ChairID, seat.SongID)
+			}
+			if seen[seat] {
+				return fmt.Errorf("theme %q repeats chair %q in song %q", theme.ID, seat.ChairID, seat.SongID)
+			}
+			seen[seat] = true
+			if songs[seat.SongID] {
+				return fmt.Errorf("theme %q marks two chairs in song %q; return seats must be in different songs", theme.ID, seat.SongID)
+			}
+			songs[seat.SongID] = true
+			if other, taken := claimed[seat]; taken {
+				return fmt.Errorf("chair %q in song %q is marked by both theme %q and theme %q", seat.ChairID, seat.SongID, other, theme.ID)
+			}
+			claimed[seat] = theme.ID
+		}
+	}
 	return nil
 }
 

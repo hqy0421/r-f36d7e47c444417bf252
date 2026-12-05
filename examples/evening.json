@@ -43,5 +43,15 @@
         {"id": "ground", "voice": "B", "range": {"low": 40, "high": 55}}
       ]
     }
+  ],
+  "themes": [
+    {
+      "id": "lantern-motif",
+      "title": "Lantern motif",
+      "seats": [
+        {"song_id": "lantern", "chair_id": "top"},
+        {"song_id": "coda", "chair_id": "top"}
+      ]
+    }
   ]
 }

@@ -43,7 +43,7 @@ curl -fsS "$base/plans/plan-0001"
 curl -fsS "$base/plans/plan-0001/calls/lina"
 ```
 
-The initial sample covers all eight chairs. After Vera withdraws, Lantern Round's soprano chair is empty and Lina replaces Vera in Homeward Coda. Lina's call sequence is enter, hold, switch. The replacement needs all 12 seconds available before the coda. The original Vera assignments remain available in `issued`. A further withdrawal excludes both departing singers and reports changes against the latest plan.
+The initial sample covers all eight chairs and marks the Lantern motif as a recurring theme: the soprano chair of Lantern Round and of Homeward Coda are its return seats, so one singer voices the melody at both ends of the concert. After Vera withdraws, Lantern Round's soprano chair is empty — no remaining singer reaches it — and the gap names its theme. Lina, the one legal replacement, keeps the motif in Homeward Coda. Lina's call sequence is enter, hold, switch. The replacement needs all 12 seconds available before the coda. The original Vera assignments remain available in `issued`. A further withdrawal excludes both departing singers and reports changes against the latest plan.
 
 ## Request contract
 
@@ -62,6 +62,8 @@ A chair's `range` is the lowest and highest notes required, inclusive. The singe
 
 `gap_before_seconds` describes the time after the preceding song. A singer who performs in both adjacent songs keeps the same voice freely or changes voices when the interval meets their directed move rule. `switch_seconds` is the fallback. Missing a song breaks that adjacency. Personal calls give the action at each song's start, including exit/off when the singer does not perform there.
 
+A program may declare `themes`: two or three return seats in different songs where the audience should hear one voice, such as the opening melody returning in the finale. Every occupied return seat of a theme is cast with the same singer, while songs without a marked seat are cast freely. When that singer withdraws, the revision tries to move the theme's occupied seats to a single eligible replacement under the usual voice-change rules. A return seat that cannot stay filled is listed in `gaps` with its `theme_id`, naming the performances where the theme went unsung. A program allows at most eight themes, each chair belongs to at most one theme, and a theme's seats must be in different songs.
+
 The exact planner minimizes empty chairs, then changed chairs on withdrawal, then voice changes, then cover assignments. It breaks remaining ties deterministically using song chair order and singer ID. The solver enumerates arrangements and has a fixed operation budget for small choirs. If the budget is exhausted it returns 422 and issues no partial result. Input limits are 24 songs, 32 singers and eight chairs per song. Dense inputs can hit the planning budget well below those limits.
 
-An empty chair records the count of active, individually qualified singers and whether they are occupied in that song or blocked by adjacent changes in the selected arrangement. The reason describes the selected arrangement. It does not assert that a single seat was individually impossible in every feasible plan.
+An empty chair records the count of active, individually qualified singers and whether they are occupied in that song or blocked by adjacent changes in the selected arrangement. For a return seat whose theme is already voiced in another song, only the theme's singer is counted and checked, since no one else may take that chair. The reason describes the selected arrangement. It does not assert that a single seat was individually impossible in every feasible plan.

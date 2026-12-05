@@ -42,10 +42,20 @@ type Song struct {
 	Chairs    []Chair `json:"chairs"`
 }
 
+// A Theme marks two or three return seats, typically a melody from the
+// opening that returns near the finale. Every occupied return seat of a
+// theme is cast with the same singer so the audience hears one voice.
+type Theme struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Seats []Seat `json:"seats"`
+}
+
 type Program struct {
 	Title   string   `json:"title"`
 	Singers []Singer `json:"singers"`
 	Songs   []Song   `json:"songs"`
+	Themes  []Theme  `json:"themes,omitempty"`
 }
 
 type Seat struct {
@@ -81,6 +91,7 @@ type Gap struct {
 	Voice    string `json:"voice"`
 	Reason   string `json:"reason"`
 	Eligible int    `json:"eligible"`
+	ThemeID  string `json:"theme_id,omitempty"`
 }
 
 type Transition struct {

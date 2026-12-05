@@ -23,6 +23,17 @@ export function setupProgram(program, showChair) {
   }
   filter.addEventListener("input", writeSingers);
   writeSingers();
+  const themes = program.themes ?? [];
+  if (themes.length) {
+    element("theme-panel").hidden = false;
+    element("theme-list").replaceChildren(table(["Theme", "Return seats"], themes.map(theme => [
+      theme.title,
+      theme.seats.map(seat => {
+        const song = program.songs.find(item => item.id === seat.song_id);
+        return (song?.title ?? seat.song_id) + " · " + seat.chair_id;
+      }).join(", "),
+    ])));
+  }
   element("song-list").replaceChildren(...program.songs.map((song, index) => {
     const section = node("article", null, { class: "panel song" });
     const title = node("div", null, { class: "section-title" });

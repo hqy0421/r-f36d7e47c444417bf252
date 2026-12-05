@@ -36,7 +36,7 @@ func writeRecords(out io.Writer, records [][]string) error {
 
 func WriteCasting(out io.Writer, run Runbook, songID string) error {
 	rows := [][]string{{"Plan", "Revision", "Song", "Order", "Start", "End", "Chair",
-		"Voice", "Singer ID", "Singer", "MIDI low", "MIDI high", "Gap reason"}}
+		"Voice", "Singer ID", "Singer", "MIDI low", "MIDI high", "Gap reason", "Theme"}}
 	found := false
 	for _, song := range run.Songs {
 		if songID != "" && songID != song.ID {
@@ -47,7 +47,7 @@ func WriteCasting(out io.Writer, run Runbook, songID string) error {
 			rows = append(rows, []string{
 				run.PlanID, strconv.Itoa(run.Revision), song.Title, strconv.Itoa(song.Number), song.Start,
 				song.End, seat.ChairID, seat.Voice, seat.SingerID, seat.Name,
-				strconv.Itoa(seat.Range.Low), strconv.Itoa(seat.Range.High), seat.Gap,
+				strconv.Itoa(seat.Range.Low), strconv.Itoa(seat.Range.High), seat.Gap, seat.Theme,
 			})
 		}
 	}

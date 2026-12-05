@@ -60,6 +60,10 @@ export function singerName(program, id) {
   return program.singers.find(singer => singer.id === id)?.name ?? id;
 }
 
+export function themeTitle(program, id) {
+  return program.themes?.find(theme => theme.id === id)?.title ?? id;
+}
+
 export function range(value) {
   return value.low + "–" + value.high;
 }

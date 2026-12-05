@@ -33,6 +33,27 @@ func (p Program) SingerLabel(id string) string {
 	return id
 }
 
+func (p Program) Theme(id string) (Theme, bool) {
+	for _, theme := range p.Themes {
+		if theme.ID == id {
+			return theme, true
+		}
+	}
+	return Theme{}, false
+}
+
+// ThemeSeat reports whether a chair is a marked return seat of a theme.
+func (p Program) ThemeSeat(seat Seat) (Theme, bool) {
+	for _, theme := range p.Themes {
+		for _, marked := range theme.Seats {
+			if marked == seat {
+				return theme, true
+			}
+		}
+	}
+	return Theme{}, false
+}
+
 func (p Plan) Lineup(id string) (Lineup, bool) {
 	for _, lineup := range p.Lineups {
 		if lineup.SongID == id {

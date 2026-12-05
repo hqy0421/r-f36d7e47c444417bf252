@@ -74,7 +74,8 @@ func TestStageVersionsAndPrintData(t *testing.T) {
 		t.Fatalf("wrong clock: %+v", current)
 	}
 	csv := route(t, app, "GET", "/plans/plan-0001/casting.csv?revision=0&song=lantern", "", 200)
-	if !strings.Contains(csv.Body.String(), "Vera") || strings.Contains(csv.Body.String(), "Homeward Coda") {
+	if !strings.Contains(csv.Body.String(), "Vera") || strings.Contains(csv.Body.String(), "Homeward Coda") ||
+		!strings.Contains(csv.Body.String(), "Lantern motif") {
 		t.Fatalf("unexpected song export: %s", csv.Body.String())
 	}
 	cue := route(t, app, "GET", "/plans/plan-0001/cues.csv", "", 200)

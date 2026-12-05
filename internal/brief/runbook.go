@@ -15,6 +15,7 @@ type SeatNote struct {
 	Name     string      `json:"name"`
 	Range    model.Range `json:"range"`
 	Gap      string      `json:"gap_reason,omitempty"`
+	Theme    string      `json:"theme,omitempty"`
 }
 
 type RunRow struct {
@@ -94,7 +95,7 @@ func Build(p model.Program, plan model.Plan, id string, revision int, setup *Set
 				}
 			}
 			row.Seats = append(row.Seats, SeatNote{ChairID: chair.ID, Voice: chair.Voice, SingerID: place.SingerID,
-				Name: p.SingerLabel(place.SingerID), Range: chair.Range, Gap: wait[seat]})
+				Name: p.SingerLabel(place.SingerID), Range: chair.Range, Gap: wait[seat], Theme: themeTitle(p, seat)})
 		}
 		work.Songs = append(work.Songs, row)
 	}
@@ -108,6 +109,13 @@ func (r Runbook) Song(id string) (RunRow, bool) {
 		}
 	}
 	return RunRow{}, false
+}
+
+func themeTitle(p model.Program, seat model.Seat) string {
+	if theme, marked := p.ThemeSeat(seat); marked {
+		return theme.Title
+	}
+	return ""
 }
 
 func (r Runbook) Caption() string {

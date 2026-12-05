@@ -25,6 +25,8 @@ type Options struct {
 type state struct {
 	lineup model.Lineup
 	voices map[string]model.Placement
+	marked map[string]string // theme ID -> singer occupying its return seat in this song
+	themes map[string]string // theme ID -> the singer bound to the theme so far
 	score  model.Score
 	prior  *state
 }
@@ -79,16 +81,36 @@ func Solve(ctx context.Context, p model.Program, options Options) (model.Plan, e
 		}
 	}
 
+	// Return seats of a theme, keyed per song as chair ID -> theme ID. Songs
+	// without a marked seat keep an empty entry and are cast freely.
+	marks := make([]map[string]string, len(p.Songs))
+	songIndex := make(map[string]int, len(p.Songs))
+	for i, song := range p.Songs {
+		marks[i] = make(map[string]string)
+		songIndex[song.ID] = i
+	}
+	themeOrder := make([]string, 0, len(p.Themes))
+	for _, theme := range p.Themes {
+		themeOrder = append(themeOrder, theme.ID)
+		for _, seat := range theme.Seats {
+			marks[songIndex[seat.SongID]][seat.ChairID] = theme.ID
+		}
+	}
+	slices.Sort(themeOrder)
+
 	s := &search{ctx: ctx, remaining: searchBudget}
 	states := []*state{{}}
-	for _, song := range p.Songs {
-		lineups, err := s.arrangements(song, singers, pins, previous)
+	for i, song := range p.Songs {
+		lineups, err := s.arrangements(song, singers, pins, previous, marks[i])
 		if err != nil {
 			return model.Plan{}, err
 		}
 		next := make([]*state, 0, len(lineups))
 		for _, lineup := range lineups {
-			var best *state
+			// A lineup can survive under several theme bindings (one singer per
+			// theme); keep the best predecessor for each binding separately.
+			var keys []string
+			best := make(map[string]*state)
 			for _, prev := range states {
 				if err := s.step(); err != nil {
 					return model.Plan{}, err
@@ -97,16 +119,22 @@ func Solve(ctx context.Context, p model.Program, options Options) (model.Plan, e
 				if !possible {
 					continue
 				}
+				themes, consistent := mergeThemes(prev.themes, lineup.marked)
+				if !consistent {
+					continue
+				}
 				combined := add(prev.score, lineup.score)
 				combined.VoiceSwitches += switches
-				if best == nil {
-					best = &state{lineup: lineup.lineup, voices: lineup.voices, score: combined, prior: prev}
-				} else if better(combined, best.score) {
-					best.score, best.prior = combined, prev
+				key := themeKey(themes, themeOrder)
+				if current, seen := best[key]; !seen {
+					best[key] = &state{lineup: lineup.lineup, voices: lineup.voices, themes: themes, score: combined, prior: prev}
+					keys = append(keys, key)
+				} else if better(combined, current.score) {
+					current.score, current.prior = combined, prev
 				}
 			}
-			if best != nil {
-				next = append(next, best)
+			for _, key := range keys {
+				next = append(next, best[key])
 			}
 		}
 		if len(next) == 0 {
@@ -151,7 +179,7 @@ func pinsBySeat(p model.Program, input []model.Pin, singers map[string]model.Sin
 	return pins, nil
 }
 
-func (s *search) arrangements(song model.Song, singers []model.Singer, pins, previous map[model.Seat]string) ([]state, error) {
+func (s *search) arrangements(song model.Song, singers []model.Singer, pins, previous map[model.Seat]string, marks map[string]string) ([]state, error) {
 	choices := make([][]model.Singer, len(song.Chairs))
 	reserved := make(map[string]bool)
 	for _, chair := range song.Chairs {
@@ -176,6 +204,16 @@ func (s *search) arrangements(song model.Song, singers []model.Singer, pins, pre
 	arrangements := make([]state, 0)
 	path := make([]model.Placement, len(song.Chairs))
 	used := make(map[string]bool)
+	type returnSeat struct {
+		chair int
+		theme string
+	}
+	returnSeats := make([]returnSeat, 0, len(marks))
+	for i, chair := range song.Chairs {
+		if theme, marked := marks[chair.ID]; marked {
+			returnSeats = append(returnSeats, returnSeat{chair: i, theme: theme})
+		}
+	}
 	var walk func(int, model.Score) error
 	walk = func(i int, score model.Score) error {
 		if err := s.step(); err != nil {
@@ -183,7 +221,13 @@ func (s *search) arrangements(song model.Song, singers []model.Singer, pins, pre
 		}
 		if i == len(song.Chairs) {
 			lineup := model.Lineup{SongID: song.ID, Placements: slices.Clone(path)}
-			arrangements = append(arrangements, state{lineup: lineup, voices: lineup.BySinger(), score: score})
+			marked := make(map[string]string, len(returnSeats))
+			for _, seat := range returnSeats {
+				if singer := lineup.Placements[seat.chair].SingerID; singer != "" {
+					marked[seat.theme] = singer
+				}
+			}
+			arrangements = append(arrangements, state{lineup: lineup, voices: lineup.BySinger(), marked: marked, score: score})
 			return nil
 		}
 		chair := song.Chairs[i]
@@ -212,6 +256,42 @@ func (s *search) arrangements(song model.Song, singers []model.Singer, pins, pre
 	}
 	err := walk(0, model.Score{})
 	return arrangements, err
+}
+
+// mergeThemes folds a song's occupied return seats into the running theme
+// bindings. It fails when a seat's singer differs from the singer the theme
+// is already bound to, which would give the melody two voices.
+func mergeThemes(bound, marked map[string]string) (map[string]string, bool) {
+	merged := bound
+	copied := false
+	for theme, singer := range marked {
+		if current, ok := bound[theme]; ok && current != singer {
+			return nil, false
+		} else if !ok {
+			if !copied {
+				merged = make(map[string]string, len(bound)+len(marked))
+				for id, who := range bound {
+					merged[id] = who
+				}
+				copied = true
+			}
+			merged[theme] = singer
+		}
+	}
+	return merged, true
+}
+
+func themeKey(themes map[string]string, order []string) string {
+	var key strings.Builder
+	for _, id := range order {
+		if singer, ok := themes[id]; ok {
+			key.WriteString(id)
+			key.WriteByte('=')
+			key.WriteString(singer)
+			key.WriteByte(';')
+		}
+	}
+	return key.String()
 }
 
 func add(a, b model.Score) model.Score {

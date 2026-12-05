@@ -30,11 +30,11 @@ function stageSong(runbook, song, showChair) {
     card.append(cue);
   }
   const seats = song.seats.map(seat => [
-    seat.chair_id, seat.voice, range(seat.range), seat.name || "Open chair",
+    seat.chair_id, seat.voice, range(seat.range), seat.name || "Open chair", seat.theme || "—",
     reasons[seat.gap_reason] ?? "—",
     button("Check", () => showChair(song.id, seat.chair_id, runbook.plan_id, runbook.revision), "unprinted"),
   ]);
-  card.append(table(["Chair", "Voice", "MIDI", "Singer", "Coverage", "Eligibility"], seats),
+  card.append(table(["Chair", "Voice", "MIDI", "Singer", "Theme", "Coverage", "Eligibility"], seats),
     detail("Stage calls", callRows(song)));
   return card;
 }

@@ -103,6 +103,44 @@ func TestPublishWithdrawAndReadCallsAfterReopen(t *testing.T) {
 	}
 }
 
+func TestThemeReturnSeatsStayOnOneVoice(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "concert.json")
+	store, err := ledger.Open(path, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := fixture(t)
+	app := New(program, store)
+
+	var entry ledger.Entry
+	exchange(t, app, "POST", "/plans", `{}`, 201, &entry)
+	if singer := entry.Issued.Lineups[0].Placements[0].SingerID; singer != "vera" {
+		t.Fatalf("the opening return seat should start with Vera, got %q", singer)
+	}
+	coda, _ := entry.Issued.Lineup("coda")
+	if place, _ := coda.Placement("top"); place.SingerID != "vera" {
+		t.Fatalf("the finale return seat should start with the same voice, got %q", place.SingerID)
+	}
+
+	exchange(t, app, "POST", "/plans/"+entry.ID+"/withdrawals", `{"singer_id":"vera"}`, 201, &entry)
+	report := entry.Withdrawals[0]
+	coda, _ = report.Plan.Lineup("coda")
+	if place, _ := coda.Placement("top"); place.SingerID != "lina" {
+		t.Fatalf("the theme's singable seat should move to the one legal replacement, got %q", place.SingerID)
+	}
+	if len(report.NewGaps) != 1 {
+		t.Fatalf("only the opening return seat is beyond every remaining singer: %+v", report.NewGaps)
+	}
+	gap := report.NewGaps[0]
+	if gap.SongID != "lantern" || gap.ChairID != "top" || gap.ThemeID != "lantern-motif" || gap.Eligible != 0 {
+		t.Fatalf("the unsung return seat should name its theme and performance: %+v", gap)
+	}
+	lantern, _ := report.Plan.Lineup("lantern")
+	if place, _ := lantern.Placement("top"); place.SingerID != "" {
+		t.Fatalf("no remaining singer can carry the opening return seat, got %q", place.SingerID)
+	}
+}
+
 func TestPreviewValidatesBodyAndDirectedPins(t *testing.T) {
 	program := fixture(t)
 	store, err := ledger.Open(filepath.Join(t.TempDir(), "plans.json"), "fixture")

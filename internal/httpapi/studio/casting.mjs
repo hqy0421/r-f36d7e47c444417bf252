@@ -1,5 +1,5 @@
 import { api } from "./api.mjs";
-import { button, choices, element, node, scoreStrip, seconds, singerName, status, table } from "./elements.mjs";
+import { button, choices, element, node, scoreStrip, seconds, singerName, status, table, themeTitle } from "./elements.mjs";
 
 function findSong(program, id) {
   return program.songs.find(song => song.id === id);
@@ -26,8 +26,9 @@ function previewPanel(program, preview, showChair) {
       adjacent_transition_conflict: "Adjacent voice change is too short",
       unfilled: "Unfilled in the proposed lineup",
     };
-    result.append(node("h4", "Open chairs"), table(["Song", "Chair", "Eligible", "Reason"],
-      preview.gaps.map(gap => [findSong(program, gap.song_id).title, gap.chair_id, gap.eligible, why[gap.reason] ?? gap.reason])));
+    result.append(node("h4", "Open chairs"), table(["Song", "Chair", "Theme", "Eligible", "Reason"],
+      preview.gaps.map(gap => [findSong(program, gap.song_id).title, gap.chair_id,
+        gap.theme_id ? themeTitle(program, gap.theme_id) : "—", gap.eligible, why[gap.reason] ?? gap.reason])));
   }
   if (preview.transitions.length) {
     result.append(node("h4", "Voice changes"), table(["Singer", "At song", "Voice", "Needed", "Available"],
